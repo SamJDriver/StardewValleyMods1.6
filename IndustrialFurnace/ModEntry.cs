@@ -8,6 +8,7 @@ using StardewModdingAPI.Events;
 using StardewModdingAPI.Utilities;
 using StardewValley;
 using StardewValley.Buildings;
+using StardewValley.Extensions;
 using StardewValley.Menus;
 using StardewValley.Objects;
 using FurnaceConstants = FurnaceSmokeStack.Data.FurnaceConstants;
@@ -213,40 +214,35 @@ public class ModEntry : Mod
 
         int amountOfCoalToRemove = finalOreToDepositCount * selectedItemSmeltingRule.CoalRequiredToSmelt;
 
-        PromptDepositConfirmation(e, grabMenu, targetChest, item, itemCount, finalOreToDepositCount, amountOfCoalToRemove);
+        // Prevent the game's default transfer behavior from eating the whole stack
+        this.Helper.Input.Suppress(e.Button);
+
+        PromptDepositConfirmation(e, grabMenu, item, itemCount, finalOreToDepositCount, amountOfCoalToRemove);
     }
 
     private void ExecuteOreDeposit(ButtonPressedEventArgs e,
         ItemGrabMenu grabMenu,
-        Chest targetChest,
         Item item,
         int itemCount,
         int finalOreToDepositCount,
         int coalCost)
     {
         Utils.RemoveItemFromPlayerInventory(FurnaceConstants.COAL_OBJECT_ID, coalCost);
-        if (finalOreToDepositCount != itemCount)
-        {
-            // Prevent the game's default transfer behavior from eating the whole stack
-            this.Helper.Input.Suppress(e.Button);
+        // Create the split item pieces
+        Item itemToAdd = item.getOne();
+        itemToAdd.Stack = finalOreToDepositCount;
 
-            // Create the split item pieces
-            Item itemToAdd = item.getOne();
-            itemToAdd.Stack = finalOreToDepositCount;
+        // 1. Remove any leading/lingering null slots so items pack from index 0
+        grabMenu.ItemsToGrabMenu.actualInventory.RemoveWhere(i => i == null);
+        grabMenu.ItemsToGrabMenu.actualInventory.Add(itemToAdd);
 
-
-            targetChest.addItem(itemToAdd);
-            grabMenu.ItemsToGrabMenu.actualInventory.Add(itemToAdd);
-
-            // Update player inventory with the leftover pieces
-            Utils.RemoveItemFromPlayerInventory(item.QualifiedItemId, finalOreToDepositCount);
-        }
+        // Update player inventory with the leftover pieces
+        Utils.RemoveItemFromPlayerInventory(item.QualifiedItemId, finalOreToDepositCount);
     }
 
     private void PromptDepositConfirmation(
         ButtonPressedEventArgs e,
         ItemGrabMenu grabMenu,
-        Chest targetChest,
         Item clickedItem,
         int itemCount,
         int finalToDepositCount,
@@ -258,7 +254,7 @@ public class ModEntry : Mod
             message,
             onConfirm: (Farmer who) =>
             {
-                ExecuteOreDeposit(e, grabMenu, targetChest, clickedItem, itemCount, finalToDepositCount, coalCost);
+                ExecuteOreDeposit(e, grabMenu, clickedItem, itemCount, finalToDepositCount, coalCost);
                 Game1.activeClickableMenu = grabMenu;
             },
             onCancel: (Farmer who) =>
