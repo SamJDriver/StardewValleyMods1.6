@@ -99,28 +99,28 @@ public class ModEntry : Mod
 
     private void OnMenuChanged(object sender, MenuChangedEventArgs e)
     {
-        if (e.NewMenu is null)
+        if (e.NewMenu is ConfirmationDialog 
+            || e.NewMenu is ItemGrabMenu && e.OldMenu is ConfirmationDialog
+            || e.NewMenu is ItemGrabMenu && e.OldMenu is ItemGrabMenu)
         {
-
-            if (e.OldMenu is ItemGrabMenu oldGrabMenu && oldGrabMenu.context is Building closedBuilding && closedBuilding.BuildingIsIndustrialFurnaceFlag())
-            {
-                Logic.IndustrialFurnace openFurnace = _onScreenFurnaces.Value.First(f => f.IsInputChestOpenFlag);
-                openFurnace.IsInputChestOpenFlag = false;
-            }
-
             return;
         }
 
-        if (e.NewMenu is ItemGrabMenu newGrabMenu 
-            && newGrabMenu.context is Building openedBuilding 
-            && openedBuilding.BuildingIsIndustrialFurnaceFlag()) {
+        foreach (var furnace in _onScreenFurnaces.Value)
+        {
+            furnace.IsInputChestOpenFlag = false;
+        }
 
-            var furnaceInRange = _onScreenFurnaces.Value.First(f => f.BuildingIsInRangeOfPlayer());
-            furnaceInRange.IsInputChestOpenFlag = true;
-
+        // 1. Opening a furnace chest: set the flag for the nearby furnace
+        if (e.NewMenu is ItemGrabMenu newGrabMenu
+            && newGrabMenu.context is Building openedBuilding
+            && openedBuilding.BuildingIsIndustrialFurnaceFlag())
+        {
+            var furnaceInRange = _onScreenFurnaces.Value.FirstOrDefault(f => f.BuildingIsInRangeOfPlayer());
+            if (furnaceInRange != null)
+                furnaceInRange.IsInputChestOpenFlag = true;
         }
     }
-
 
     /// <summary>
     /// Check if the player clicked on an item in their inventory or chest. Then run the coal calculations
@@ -139,8 +139,9 @@ public class ModEntry : Mod
         }
 
         // Get current mouse positionz  
-        int x = (int)Game1.getMousePosition().X;
-        int y = (int)Game1.getMousePosition().Y;
+        Vector2 uiCursor = e.Cursor.GetScaledScreenPixels();
+        int x = (int)uiCursor.X;
+        int y = (int)uiCursor.Y;
 
         var grabMenu = (Game1.activeClickableMenu as ItemGrabMenu)!;
 
@@ -237,7 +238,7 @@ public class ModEntry : Mod
         grabMenu.ItemsToGrabMenu.actualInventory.Add(itemToAdd);
 
         // Update player inventory with the leftover pieces
-        Utils.RemoveItemFromPlayerInventory(item.QualifiedItemId, finalOreToDepositCount);
+        item.Stack = item.Stack - finalOreToDepositCount;
     }
 
     private void PromptDepositConfirmation(
