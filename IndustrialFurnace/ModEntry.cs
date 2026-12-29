@@ -143,10 +143,6 @@ public class ModEntry : Mod
 
         var grabMenu = (Game1.activeClickableMenu as ItemGrabMenu)!;
 
-        //if (grabMenu.context is Chest)
-        //    return;
-
-
         var targetBuilding = _onScreenFurnaces.Value.FirstOrDefault(o => o.IsInputChestOpenFlag);
         if (targetBuilding == null)
         {
@@ -159,6 +155,13 @@ public class ModEntry : Mod
         {
             return;
         }
+
+        // Check if the player is trying to withdraw from the furnace input chest
+        if (HandleChestWithdrawalCheck(e, grabMenu, targetChest, x, y))
+        {
+            return;
+        }
+
 
         // Check player's bottom inventory grid
         ClickableComponent? playerSlot = grabMenu.inventory.inventory.FirstOrDefault(c => c.containsPoint(x, y));
@@ -174,9 +177,6 @@ public class ModEntry : Mod
         {
             return;
         }
-        this.Monitor.Log($"Released over player item: {item.DisplayName}", LogLevel.Debug);
-
-        int itemCount = e.Button == SButton.MouseRight ? 1 : item.Stack;
 
         OreSmeltingRule? selectedItemSmeltingRule = _smeltingRules?.OreCoalCosts?.FirstOrDefault(o => o.QualifiedItemId == item.QualifiedItemId);
         if (selectedItemSmeltingRule == null)
@@ -186,21 +186,24 @@ public class ModEntry : Mod
             return;
         }
 
-        if (item.Stack < selectedItemSmeltingRule.ItemConversionFactor)
+        int itemCount = e.Button == SButton.MouseRight ? 1 : item.Stack;
+        if (itemCount < selectedItemSmeltingRule.ItemConversionFactor)
         {
             this.Helper.Input.Suppress(e.Button);
             Game1.addHUDMessage(new HUDMessage("Must deposit at least " + selectedItemSmeltingRule.ItemConversionFactor, HUDMessage.error_type));
             return;
-        }
+        };
 
 
-        int remainderCount = itemCount % selectedItemSmeltingRule.ItemConversionFactor;
-        int toDepositCount = item.Stack - remainderCount;
-
-        int amountOfCoalToRemove = selectedItemSmeltingRule.CoalRequiredToSmelt * toDepositCount;
         int playerHeldAmountOfCoal = Utils.GetHeldCountOfItem(FurnaceConstants.COAL_OBJECT_ID);
 
-        if (amountOfCoalToRemove > playerHeldAmountOfCoal)
+
+
+        int oreCountToSmeltDependentOnCoal = playerHeldAmountOfCoal / selectedItemSmeltingRule.CoalRequiredToSmelt - ((playerHeldAmountOfCoal / selectedItemSmeltingRule.CoalRequiredToSmelt) % selectedItemSmeltingRule.ItemConversionFactor);
+        int oreCountToSmeltDependentOnOre = itemCount - (itemCount % selectedItemSmeltingRule.ItemConversionFactor);
+
+        int finalOreToDepositCount = Math.Min(oreCountToSmeltDependentOnCoal, oreCountToSmeltDependentOnOre);
+        if (oreCountToSmeltDependentOnCoal <= 0)
         {
 
             Game1.addHUDMessage(new HUDMessage("Insufficient amount of coal", HUDMessage.error_type));
@@ -208,25 +211,121 @@ public class ModEntry : Mod
             return;
         }
 
-        Utils.RemoveItemFromPlayerInventory(FurnaceConstants.COAL_OBJECT_ID, amountOfCoalToRemove);
-        if (remainderCount >= 0)
+        int amountOfCoalToRemove = finalOreToDepositCount * selectedItemSmeltingRule.CoalRequiredToSmelt;
+
+        PromptDepositConfirmation(e, grabMenu, targetChest, item, itemCount, finalOreToDepositCount, amountOfCoalToRemove);
+    }
+
+    private void ExecuteOreDeposit(ButtonPressedEventArgs e,
+        ItemGrabMenu grabMenu,
+        Chest targetChest,
+        Item item,
+        int itemCount,
+        int finalOreToDepositCount,
+        int coalCost)
+    {
+        Utils.RemoveItemFromPlayerInventory(FurnaceConstants.COAL_OBJECT_ID, coalCost);
+        if (finalOreToDepositCount != itemCount)
         {
             // Prevent the game's default transfer behavior from eating the whole stack
             this.Helper.Input.Suppress(e.Button);
 
             // Create the split item pieces
             Item itemToAdd = item.getOne();
-            itemToAdd.Stack = toDepositCount;
+            itemToAdd.Stack = finalOreToDepositCount;
 
 
             targetChest.addItem(itemToAdd);
-            grabMenu.ItemsToGrabMenu.actualInventory = targetChest.GetItemsForPlayer();
+            grabMenu.ItemsToGrabMenu.actualInventory.Add(itemToAdd);
 
             // Update player inventory with the leftover pieces
-            Utils.RemoveItemFromPlayerInventory(item.QualifiedItemId, toDepositCount);
+            Utils.RemoveItemFromPlayerInventory(item.QualifiedItemId, finalOreToDepositCount);
         }
     }
 
+    private void PromptDepositConfirmation(
+        ButtonPressedEventArgs e,
+        ItemGrabMenu grabMenu,
+        Chest targetChest,
+        Item clickedItem,
+        int itemCount,
+        int finalToDepositCount,
+        int coalCost)
+    {
+        string message = $"Deposit {finalToDepositCount} {clickedItem.DisplayName} ({coalCost} Coal)?";
+
+        Game1.activeClickableMenu = new ConfirmationDialog(
+            message,
+            onConfirm: (Farmer who) =>
+            {
+                ExecuteOreDeposit(e, grabMenu, targetChest, clickedItem, itemCount, finalToDepositCount, coalCost);
+                Game1.activeClickableMenu = grabMenu;
+            },
+            onCancel: (Farmer who) =>
+            {
+                Game1.activeClickableMenu = grabMenu;
+            }
+        );
+    }
+
+    /// <summary>
+    /// Prevents withdrawing a single item via right-click from the furnace input chest
+    /// if doing so leaves a remainder that violates the item's conversion factor.
+    /// </summary>
+    /// <returns>True if the click occurred on the chest grid and was handled; otherwise false.</returns>
+    private bool HandleChestWithdrawalCheck(
+        ButtonPressedEventArgs e,
+        ItemGrabMenu grabMenu,
+        Chest targetChest,
+        int x,
+        int y)
+    {
+        // Check if the click is inside the top chest inventory grid
+        ClickableComponent? chestSlot = grabMenu.ItemsToGrabMenu.inventory.FirstOrDefault(c => c.containsPoint(x, y));
+        if (chestSlot == null)
+        {
+            return false;
+        }
+
+        // Only restrict right-click partial withdrawals; let left-click (full stack) pass through
+        if (e.Button != SButton.MouseRight)
+        {
+            return true;
+        }
+
+        if (!int.TryParse(chestSlot.name, out int chestIndex))
+        {
+            return true;
+        }
+
+        Item? chestItem = grabMenu.ItemsToGrabMenu.actualInventory.ElementAtOrDefault(chestIndex);
+        if (chestItem == null)
+        {
+            return true;
+        }
+
+        OreSmeltingRule? rule = _smeltingRules?.OreCoalCosts?
+            .FirstOrDefault(o => o.QualifiedItemId == chestItem.QualifiedItemId);
+
+        // If there is no rule or conversion factor is 1, any withdrawal size is valid
+        if (rule == null || rule.ItemConversionFactor <= 1)
+        {
+            return true;
+        }
+
+        // Right-clicking removes 1 item; check if the remaining stack is still a valid multiple
+        int remainingAfterWithdraw = chestItem.Stack - 1;
+        if (remainingAfterWithdraw % rule.ItemConversionFactor != 0)
+        {
+            this.Helper.Input.Suppress(e.Button);
+            Game1.addHUDMessage(new HUDMessage(
+                $"Must withdraw in multiples of {rule.ItemConversionFactor} (or left-click full stack)",
+                HUDMessage.error_type
+            ));
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// When the list of buildings changes, make sure to add any furnaces to the list of furnaces
