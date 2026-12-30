@@ -199,9 +199,10 @@ public class ModEntry : Mod
 
         int playerHeldAmountOfCoal = Utils.GetHeldCountOfItem(FurnaceConstants.COAL_OBJECT_ID);
 
+        decimal coalFraction = (decimal)selectedItemSmeltingRule.CoalRequiredToSmelt / selectedItemSmeltingRule.ItemConversionFactor;
 
-
-        int oreCountToSmeltDependentOnCoal = playerHeldAmountOfCoal / selectedItemSmeltingRule.CoalRequiredToSmelt - ((playerHeldAmountOfCoal / selectedItemSmeltingRule.CoalRequiredToSmelt) % selectedItemSmeltingRule.ItemConversionFactor);
+        int coalCalcPreConversionFactor = Math.Min((int)(playerHeldAmountOfCoal / coalFraction), 999);
+        int oreCountToSmeltDependentOnCoal = coalCalcPreConversionFactor - (coalCalcPreConversionFactor % selectedItemSmeltingRule.ItemConversionFactor);
         int oreCountToSmeltDependentOnOre = itemCount - (itemCount % selectedItemSmeltingRule.ItemConversionFactor);
 
         int finalOreToDepositCount = Math.Min(oreCountToSmeltDependentOnCoal, oreCountToSmeltDependentOnOre);
@@ -213,7 +214,7 @@ public class ModEntry : Mod
             return;
         }
 
-        int amountOfCoalToRemove = finalOreToDepositCount * selectedItemSmeltingRule.CoalRequiredToSmelt;
+        int amountOfCoalToRemove = (int)Math.Ceiling(finalOreToDepositCount * coalFraction);
 
         // Prevent the game's default transfer behavior from eating the whole stack
         this.Helper.Input.Suppress(e.Button);
