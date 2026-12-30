@@ -239,7 +239,11 @@ public class ModEntry : Mod
         grabMenu.ItemsToGrabMenu.actualInventory.Add(itemToAdd);
 
         // Update player inventory with the leftover pieces
-        item.Stack = item.Stack - finalOreToDepositCount;
+        item.Stack -= finalOreToDepositCount;
+        if (item.Stack <= 0)
+        {
+            Game1.player.removeItemFromInventory(item);
+        }
     }
 
     private void PromptDepositConfirmation(
