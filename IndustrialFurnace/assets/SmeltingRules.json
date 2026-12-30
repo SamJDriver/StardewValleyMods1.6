@@ -6,49 +6,49 @@
 			"ItemConversionFactor":  5
 		},
 		{
-			"QualifiedItemId": "(O)380",
+			"QualifiedItemId": "(O)380", // Iron Ore
 			"CoalRequiredToSmelt": 1,
 			"ItemConversionFactor": 5
 
 		},
 		{
-			"QualifiedItemId": "(O)384",
+			"QualifiedItemId": "(O)384", // Gold Ore
 			"CoalRequiredToSmelt": 1,
 			"ItemConversionFactor": 5
 
 		},
 		{
-			"QualifiedItemId": "(O)386",
+			"QualifiedItemId": "(O)386", // Iridium Ore
 			"CoalRequiredToSmelt": 1,
 			"ItemConversionFactor": 5
 
 		},
 		{
-			"QualifiedItemId": "(O)909",
+			"QualifiedItemId": "(O)909", // Radioactive Ore
 			"CoalRequiredToSmelt": 1,
 			"ItemConversionFactor": 5
 
 		},
 		{
-			"QualifiedItemId": "(O)80",
+			"QualifiedItemId": "(O)80", // Quartz
 			"CoalRequiredToSmelt": 1,
 			"ItemConversionFactor": 5
 
 		},
 		{
-			"QualifiedItemId": "(O)82",
+			"QualifiedItemId": "(O)82", // Fire Quartz
 			"CoalRequiredToSmelt": 1,
 			"ItemConversionFactor": 5
 
 		},
 		{
-			"QualifiedItemId": "(O)74",
+			"QualifiedItemId": "(O)74", // Prismatic Shard
 			"CoalRequiredToSmelt": 1,
 			"ItemConversionFactor": 5
 
 		},
 		{
-			"QualifiedItemId": "(O)458",
+			"QualifiedItemId": "(O)458", // Bouquet
 			"CoalRequiredToSmelt": 1,
 			"ItemConversionFactor": 5
 
